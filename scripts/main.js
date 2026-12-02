@@ -1,4 +1,4 @@
-// --- Inicialização do Firebase (NO TOPO DO ARQUIVO) ---
+// --- 1. Inicialização do Firebase Principal (Controle de Estoque) ---
 const firebaseConfig = {
     apiKey: "AIzaSyCUvbA1o5k-2QmXNZ8GcCWSzpLyMe7EYvg",
     authDomain: "controle-de-estoque-app-8382c.firebaseapp.com",
@@ -12,6 +12,19 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.firestore();
+
+// --- 2. Inicialização do Segundo Firebase (Banco Oficial - Elétrica App) ---
+const eletricaFirebaseConfig = {
+    apiKey: "AIzaSyB_w4-z_onAEUf10ROfYCmvnm6Fkkp2sYo",
+    authDomain: "eletrica-8c96e.firebaseapp.com",
+    projectId: "eletrica-8c96e",
+    storageBucket: "eletrica-8c96e.firebasestorage.app",
+    messagingSenderId: "456815528430",
+    appId: "1:456815528430:web:4cf873dc8071c9a2bbe6ff"
+};
+
+const eletricaApp = firebase.initializeApp(eletricaFirebaseConfig, "eletricaApp");
+const dbEletrica = eletricaApp.firestore();
 
 // --- Controle Global do Leitor de Código de Barras pela Câmera ---
 let html5QrCode = null;
@@ -60,9 +73,13 @@ window.iniciarLeitor = function (targetInputId) {
 
             pararLeitor();
 
-            if (targetInputId === 'withdrawalProductCode') {
-                const qtyInput = document.getElementById('withdrawalQuantity');
-                if (qtyInput) qtyInput.focus();
+            // Joga o foco direto para a quantidade após escanear
+            if (targetInputId === 'productCode') {
+                const qtyCadastro = document.getElementById('productQuantity');
+                if (qtyCadastro) qtyCadastro.focus();
+            } else if (targetInputId === 'withdrawalProductCode') {
+                const qtyRetirada = document.getElementById('withdrawalQuantity');
+                if (qtyRetirada) qtyRetirada.focus();
             }
         },
         () => {}
@@ -134,7 +151,105 @@ document.addEventListener('DOMContentLoaded', () => {
         let users = [];
         let currentUserRole = '';
 
-        // --- Busca Unificada na Retirada (Nome, Código Interno ou Código de Barras) ---
+        const inventoryTableBody = document.getElementById('inventoryTableBody');
+        const historyTableBody = document.getElementById('historyTableBody');
+        const formMessage = document.getElementById('formMessagem');
+
+        // =========================================================================
+        // 1. CADASTRO / ENTRADA: Busca automática pelo Código / Código de Barras
+        // =========================================================================
+        const productCodeInput = document.getElementById('productCode');
+        const productNameInput = document.getElementById('productName');
+        const productLocationInput = document.getElementById('productLocation');
+        let timeoutBuscaCadastro = null;
+
+        async function consultarCodigoNoBanco(codigoDigitado) {
+            if (!codigoDigitado) {
+                if (formMessage) formMessage.textContent = '';
+                return;
+            }
+
+            // 1º Verifica se o item já existe no estoque local (para facilitar entrada de estoque)
+            const localMatch = products.find(p => p.codigo && p.codigo.toLowerCase() === codigoDigitado.toLowerCase());
+            if (localMatch) {
+                productNameInput.value = localMatch.nome;
+                if (productLocationInput && !productLocationInput.value.trim() && localMatch.localizacao) {
+                    productLocationInput.value = localMatch.localizacao;
+                }
+                if (formMessage) {
+                    formMessage.textContent = `ℹ️ Produto já no estoque (Saldo atual: ${localMatch.quantidade}). Ao adicionar, a quantidade será somada.`;
+                    formMessage.style.color = '#2563eb';
+                }
+                return;
+            }
+
+            // 2º Consulta no Banco Oficial (Elétrica App - coleção 'produtos')
+            if (formMessage) {
+                formMessage.textContent = '🔍 Buscando código no banco de dados...';
+                formMessage.style.color = '#2563eb';
+            }
+
+            try {
+                let snap = await dbEletrica.collection('produtos')
+                    .where('codigo', '==', codigoDigitado)
+                    .limit(1)
+                    .get();
+
+                if (snap.empty && codigoDigitado !== codigoDigitado.toUpperCase()) {
+                    snap = await dbEletrica.collection('produtos')
+                        .where('codigo', '==', codigoDigitado.toUpperCase())
+                        .limit(1)
+                        .get();
+                }
+
+                if (!snap.empty) {
+                    const dadosOficiais = snap.docs[0].data();
+                    productNameInput.value = dadosOficiais.nome || '';
+
+                    if (productLocationInput && !productLocationInput.value.trim() && dadosOficiais.localUso) {
+                        productLocationInput.value = dadosOficiais.localUso;
+                    }
+
+                    if (formMessage) {
+                        formMessage.textContent = `✅ Item encontrado: ${dadosOficiais.nome}`;
+                        formMessage.style.color = 'green';
+                    }
+                } else if (formMessage) {
+                    formMessage.textContent = '⚠️ Código não encontrado no banco. Digite o nome para cadastrar.';
+                    formMessage.style.color = '#d97706';
+                }
+            } catch (erro) {
+                console.error('Erro ao buscar código no Elétrica App:', erro);
+                if (formMessage) {
+                    formMessage.textContent = 'Erro ao consultar banco de dados.';
+                    formMessage.style.color = 'red';
+                }
+            }
+        }
+
+        if (productCodeInput && productNameInput) {
+            productCodeInput.addEventListener('input', (e) => {
+                const codigoDigitado = e.target.value.trim();
+                clearTimeout(timeoutBuscaCadastro);
+                timeoutBuscaCadastro = setTimeout(() => {
+                    consultarCodigoNoBanco(codigoDigitado);
+                }, 350);
+            });
+
+            // Se usar leitor USB (pistola), intercepta o Enter, busca imediatamente e pula para Quantidade
+            productCodeInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    clearTimeout(timeoutBuscaCadastro);
+                    consultarCodigoNoBanco(productCodeInput.value.trim());
+                    document.getElementById('productQuantity').focus();
+                }
+            });
+        }
+
+        // =========================================================================
+        // 2. RETIRADA / BAIXA: Busca por Nome ou Código / Código de Barras
+        // =========================================================================
         const withdrawalCodeInput = document.getElementById('withdrawalProductCode');
         const displayProductName = document.getElementById('displayProductName');
         const withdrawalProductIdHidden = document.getElementById('withdrawalProductId');
@@ -147,7 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
             products.forEach(p => {
                 const option = document.createElement('option');
                 option.value = p.nome;
-                option.textContent = `Cód: ${p.codigo || '-'} | Barras: ${p.codigoBarras || '-'} | Estoque: ${p.quantidade}`;
+                option.textContent = `Cód: ${p.codigo || '-'} | Estoque: ${p.quantidade}`;
                 datalist.appendChild(option);
             });
         }
@@ -161,18 +276,15 @@ document.addEventListener('DOMContentLoaded', () => {
                 return null;
             }
 
-            // 1. Busca exata por Código de Barras ou Código Interno
-            let found = products.find(p =>
-                (p.codigoBarras && p.codigoBarras.toLowerCase() === term) ||
-                (p.codigo && p.codigo.toLowerCase() === term)
-            );
+            // 1º Busca exata pelo Código / Código de Barras
+            let found = products.find(p => p.codigo && p.codigo.toLowerCase() === term);
 
-            // 2. Busca exata pelo Nome
+            // 2º Busca exata pelo Nome
             if (!found) {
                 found = products.find(p => p.nome && p.nome.toLowerCase() === term);
             }
 
-            // 3. Busca parcial pelo Nome
+            // 3º Busca parcial pelo Nome
             if (!found) {
                 found = products.find(p => p.nome && p.nome.toLowerCase().includes(term));
             }
@@ -182,7 +294,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 displayProductName.style.color = found.quantidade > 0 ? "green" : "orange";
                 withdrawalProductIdHidden.value = found.id;
             } else {
-                displayProductName.textContent = "❌ Produto não encontrado";
+                displayProductName.textContent = "❌ Produto não encontrado no estoque";
                 displayProductName.style.color = "red";
                 withdrawalProductIdHidden.value = "";
             }
@@ -206,21 +318,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        const productBarcodeInput = document.getElementById('productBarcode');
-        if (productBarcodeInput) {
-            productBarcodeInput.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                    e.preventDefault();
-                    document.getElementById('productQuantity').focus();
-                }
-            });
-        }
-
-        const inventoryTableBody = document.getElementById('inventoryTableBody');
-        const historyTableBody = document.getElementById('historyTableBody');
-        const formMessage = document.getElementById('formMessagem');
-
-        // Novos elementos de filtro
+        // Elementos de filtro do histórico
         const filterTypeSelect = document.getElementById('filterType');
         const filterDayInput = document.getElementById('filterDay');
         const filterMonthInput = document.getElementById('filterMonth');
@@ -313,7 +411,7 @@ document.addEventListener('DOMContentLoaded', () => {
             let lowStockItemsCount = 0;
 
             if (products.length === 0) {
-                const colspanValue = currentUserRole === 'admin' ? 7 : 6;
+                const colspanValue = currentUserRole === 'admin' ? 6 : 5;
                 inventoryTableBody.innerHTML = `<tr><td colspan="${colspanValue}" class="no-products">Nenhum produto cadastrado.</td></tr>`;
                 return;
             }
@@ -331,7 +429,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 let rowContent = `
                     <td>${product.codigo || 'N/A'}</td>
-                    <td>${product.codigoBarras || '-'}</td>
                     <td>${product.nome}</td>
                     <td ${qtyClass}>${product.quantidade} ${alertIcon}</td>
                     <td>${minStock}</td>
@@ -456,9 +553,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const productToEdit = products.find(p => p.id === productId);
             if (productToEdit) {
                 document.getElementById('productId').value = productToEdit.id;
-                document.getElementById('productName').value = productToEdit.nome;
                 document.getElementById('productCode').value = productToEdit.codigo || '';
-                document.getElementById('productBarcode').value = productToEdit.codigoBarras || '';
+                document.getElementById('productName').value = productToEdit.nome;
                 document.getElementById('productQuantity').value = productToEdit.quantidade;
                 document.getElementById('productLocation').value = productToEdit.localizacao || '';
                 document.getElementById('productMin').value = productToEdit.minimo || 0;
@@ -485,43 +581,56 @@ document.addEventListener('DOMContentLoaded', () => {
             productForm.addEventListener('submit', (event) => {
                 event.preventDefault();
                 const productId = document.getElementById('productId').value;
-                const productName = document.getElementById('productName').value.trim();
                 const productCode = document.getElementById('productCode').value.trim();
-                const productBarcode = document.getElementById('productBarcode').value.trim();
-                const productQuantity = parseInt(document.getElementById('productQuantity').value);
+                const productName = document.getElementById('productName').value.trim();
+                const productQuantity = parseInt(document.getElementById('productQuantity').value) || 0;
                 const productLocation = document.getElementById('productLocation').value.trim();
                 const productMin = parseInt(document.getElementById('productMin').value) || 0;
 
-                // Validação para não duplicar código de barras em produtos diferentes
-                if (productBarcode) {
-                    const duplicado = products.find(p => p.codigoBarras === productBarcode && p.id !== productId);
-                    if (duplicado) {
-                        alert(`Este código de barras já está cadastrado no produto "${duplicado.nome}".`);
-                        return;
-                    }
-                }
-
-                const productData = {
-                    codigo: productCode,
-                    codigoBarras: productBarcode,
-                    nome: productName,
-                    quantidade: productQuantity,
-                    minimo: productMin,
-                    localizacao: productLocation
-                };
-
                 if (productId === '') {
-                    db.collection('products').add(productData)
-                        .then(() => {
-                            formMessage.textContent = `Produto "${productName}" adicionado!`;
+                    // Verifica se o código já existe no estoque local para dar entrada somando
+                    const existingProduct = products.find(p => p.codigo && p.codigo.toLowerCase() === productCode.toLowerCase());
+
+                    if (existingProduct) {
+                        const novaQuantidade = existingProduct.quantidade + productQuantity;
+                        db.collection('products').doc(existingProduct.id).update({
+                            quantidade: novaQuantidade,
+                            minimo: productMin > 0 ? productMin : existingProduct.minimo,
+                            localizacao: productLocation || existingProduct.localizacao
+                        }).then(() => {
+                            formMessage.textContent = `✅ Entrada registrada! "${existingProduct.nome}" agora tem ${novaQuantidade} unidades.`;
                             formMessage.style.color = 'green';
                             productForm.reset();
-                        })
-                        .catch(error => console.error("Erro:", error));
+                        }).catch(error => console.error("Erro:", error));
+                    } else {
+                        const productData = {
+                            codigo: productCode,
+                            nome: productName,
+                            quantidade: productQuantity,
+                            minimo: productMin,
+                            localizacao: productLocation
+                        };
+
+                        db.collection('products').add(productData)
+                            .then(() => {
+                                formMessage.textContent = `✅ Produto "${productName}" adicionado ao estoque!`;
+                                formMessage.style.color = 'green';
+                                productForm.reset();
+                            })
+                            .catch(error => console.error("Erro:", error));
+                    }
                 } else {
+                    const productData = {
+                        codigo: productCode,
+                        nome: productName,
+                        quantidade: productQuantity,
+                        minimo: productMin,
+                        localizacao: productLocation
+                    };
+
                     db.collection('products').doc(productId).update(productData)
                         .then(() => {
-                            formMessage.textContent = `Produto "${productName}" atualizado!`;
+                            formMessage.textContent = `✅ Produto "${productName}" atualizado!`;
                             formMessage.style.color = 'green';
                             productForm.reset();
                             document.getElementById('productId').value = '';
@@ -542,7 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const withdrawalMessage = document.getElementById('withdrawalMessage');
 
                 if (!productId) {
-                    alert("Erro: Selecione ou leia um produto válido.");
+                    alert("Erro: Digite ou escaneie um código/produto válido.");
                     return;
                 }
 
@@ -724,7 +833,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // --- Busca na tabela de Estoque Atual (Código, Cód. Barras ou Nome) ---
+    // --- Busca na tabela de Estoque Atual (Código/Barras ou Nome) ---
     const inventorySearchInput = document.getElementById('inventorySearch');
 
     if (inventorySearchInput) {
@@ -734,10 +843,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             rows.forEach(row => {
                 const codeColumn = row.cells[0] ? row.cells[0].textContent.toLowerCase() : '';
-                const barcodeColumn = row.cells[1] ? row.cells[1].textContent.toLowerCase() : '';
-                const nameColumn = row.cells[2] ? row.cells[2].textContent.toLowerCase() : '';
+                const nameColumn = row.cells[1] ? row.cells[1].textContent.toLowerCase() : '';
 
-                if (codeColumn.includes(term) || barcodeColumn.includes(term) || nameColumn.includes(term)) {
+                if (codeColumn.includes(term) || nameColumn.includes(term)) {
                     row.style.display = "";
                 } else if (!row.classList.contains('no-products')) {
                     row.style.display = "none";

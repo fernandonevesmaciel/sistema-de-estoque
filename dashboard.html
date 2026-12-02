@@ -83,40 +83,42 @@
     <main class="dashboard-container">
 
         <form id="productForm" class="product-form">
-            <h2>Gerenciar Produtos</h2>
+            <h2>Gerenciar Produtos (Entrada / Cadastro)</h2>
             <div id="stockAlertArea"></div>
             <p id="formMessagem"></p>
 
             <input type="hidden" id="productId">
+
             <div class="form-group">
-                <label for="productName">Nome do Produto:</label>
-                <input type="text" id="productName" required placeholder="Ex: Parafuso Philips 5mm">
-            </div>
-            <div class="form-group">
-                <label for="productCode">Código do Produto:</label>
-                <input type="text" id="productCode" required placeholder="Ex: PRD001">
-            </div>
-            <div class="form-group">
-                <label for="productBarcode">Código de Barras:</label>
+                <label for="productCode">Código do Produto / Código de Barras:</label>
                 <div class="barcode-row">
-                    <input type="text" id="productBarcode" placeholder="Digite, bipe ou leia na câmera">
-                    <button type="button" class="scan-camera-btn" onclick="iniciarLeitor('productBarcode')">
+                    <input type="text" id="productCode" required placeholder="Escaneie ou digite o código para puxar o nome">
+                    <button type="button" class="scan-camera-btn" onclick="iniciarLeitor('productCode')">
                         <span class="material-icons" style="font-size: 18px;">qr_code_scanner</span> Ler
                     </button>
                 </div>
             </div>
+
+            <div class="form-group">
+                <label for="productName">Nome do Produto:</label>
+                <input type="text" id="productName" required placeholder="Preenchido automaticamente pelo código ou digite">
+            </div>
+
             <div class="form-group">
                 <label for="productQuantity">Quantidade:</label>
                 <input type="number" id="productQuantity" required min="0" value="0">
             </div>
+
             <div class="form-group">
                 <label for="productMin">Estoque Mínimo (Alerta):</label>
                 <input type="number" id="productMin" required min="0" value="0">
             </div>
+
             <div class="form-group">
                 <label for="productLocation">Localização:</label>
                 <input type="text" id="productLocation" required placeholder="Ex: Prateleira A1, Caixa 3">
             </div>
+
             <div class="button-container">
                 <button type="submit" id="addProductBtn">Adicionar Produto</button>
             </div>
@@ -127,7 +129,7 @@
 
             <div class="search-container" style="margin-bottom: 15px;">
                 <div class="form-group">
-                    <input type="text" id="inventorySearch" placeholder="🔍 Buscar por nome, código ou código de barras..."
+                    <input type="text" id="inventorySearch" placeholder="🔍 Buscar por nome ou código de barras..."
                         style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px;">
                 </div>
             </div>
@@ -136,13 +138,12 @@
                 <table class="inventory-table">
                     <thead>
                         <tr>
-                            <th style="width: 12%;">Código</th>
-                            <th style="width: 15%;">Cód. Barras</th>
-                            <th style="width: 20%;">Nome do Produto</th>
+                            <th style="width: 18%;">Código / Barras</th>
+                            <th style="width: 27%;">Nome do Produto</th>
                             <th style="width: 12%;">Quantidade</th>
                             <th style="width: 11%;">Mínimo</th>
                             <th style="width: 15%;">Localização</th>
-                            <th style="width: 15%;" id="colum_action">Ações</th>
+                            <th style="width: 17%;" id="colum_action">Ações</th>
                         </tr>
                     </thead>
                     <tbody id="inventoryTableBody">
@@ -161,10 +162,10 @@
                 <h3>Registrar Retirada de Produto</h3>
                 <form id="withdrawalForm" class="product-form">
                     <div class="form-group">
-                        <label for="withdrawalProductCode">Nome, Código ou Código de Barras:</label>
+                        <label for="withdrawalProductCode">Nome ou Código de Barras do Produto:</label>
                         <div class="barcode-row">
                             <input type="text" id="withdrawalProductCode" list="productsDatalist" required
-                                placeholder="Digite o nome, código ou leia na câmera" autocomplete="off">
+                                placeholder="Digite o nome, código ou escaneie" autocomplete="off">
                             <button type="button" class="scan-camera-btn" onclick="iniciarLeitor('withdrawalProductCode')">
                                 <span class="material-icons" style="font-size: 18px;">qr_code_scanner</span> Ler
                             </button>
