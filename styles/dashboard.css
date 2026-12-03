@@ -557,6 +557,30 @@ tbody tr:hover {
     background: linear-gradient(135deg, #16a34a, #15803d) !important;
 }
 
+/* Linha de busca + leitor de código de barras na aba Conferência PDF */
+#erpReport .erp-search-row {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    width: 100%;
+}
+
+#erpReport .erp-search-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#erpReport .erp-search-row .scan-camera-btn {
+    flex: 0 0 auto;
+    width: auto !important;
+    padding: 0 16px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
 #erpSearchInput {
     width: 100%;
     padding: 11px 14px;
@@ -662,7 +686,8 @@ tbody tr:hover {
         border-radius: 12px;
     }
 
-    .barcode-row .scan-camera-btn {
+    .barcode-row .scan-camera-btn,
+    #erpReport .erp-search-row .scan-camera-btn {
         padding: 0 12px !important;
         font-size: 13px !important;
     }

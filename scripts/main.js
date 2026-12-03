@@ -67,6 +67,14 @@ window.iniciarLeitor = function (targetInputId) {
 
             const targetInput = document.getElementById(targetInputId);
             if (targetInput) {
+                // Se leu código na conferência ERP, muda o filtro para "Todos" para garantir que o item apareça
+                if (targetInputId === 'erpSearchInput') {
+                    const allPillBtn = document.querySelector('#erpReport .pill-btn[data-erp-filter="all"]');
+                    if (allPillBtn && !allPillBtn.classList.contains('active')) {
+                        allPillBtn.click();
+                    }
+                }
+
                 targetInput.value = decodedText.trim();
                 targetInput.dispatchEvent(new Event('input'));
             }
