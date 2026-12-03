@@ -1,532 +1,748 @@
-/* Reset básico e box-sizing global */
-*,
-*::before,
-*::after {
-    box-sizing: border-box;
-}
-
-html,
-body {
+/* =========================================================
+   RESET E ESTILOS GERAIS
+   ========================================================= */
+* {
     margin: 0;
     padding: 0;
-    width: 100%;
-    max-width: 100%;
-    overflow-x: hidden;
-    font-family: 'Inter', sans-serif;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* Fundo com gradiente e transição suave */
 body {
-    background: linear-gradient(135deg, #4facfe, #00f2fe);
+    background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 50%, #38bdf8 100%);
     min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    transition: background 0.5s ease;
+    color: #1e293b;
+    padding-bottom: 40px;
 }
 
-/* Header */
+/* =========================================================
+   CABEÇALHO E NAVEGAÇÃO
+   ========================================================= */
 header {
-    width: 100%;
-    background: #232222;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-    padding: 15px 24px;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 16px 24px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    position: sticky;
+    top: 0;
+    z-index: 100;
 }
 
 header nav {
-    max-width: 1100px;
+    max-width: 1200px;
     margin: 0 auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
 }
 
 header h1 {
-    margin: 0;
     font-size: 20px;
-    color: #ddd;
+    font-weight: 700;
+    letter-spacing: 0.3px;
 }
 
 .logout-button {
-    background: none;
-    border: 2px solid #dc3545;
-    color: #dc3545;
-    font-weight: bold;
+    background: #ef4444;
+    color: #ffffff;
+    text-decoration: none;
     padding: 8px 16px;
     border-radius: 8px;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    text-decoration: none;
-    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    transition: background 0.2s ease;
 }
 
 .logout-button:hover {
-    background: #dc3545;
-    color: #fff;
+    background: #dc2626;
 }
 
-/* Container principal */
+/* =========================================================
+   CONTAINER PRINCIPAL DO DASHBOARD
+   ========================================================= */
 .dashboard-container {
-    flex: 1;
-    background: #fff;
+    max-width: 1200px;
     margin: 24px auto;
-    padding: 25px;
-    border-radius: 16px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-    width: calc(100% - 30px);
-    max-width: 1100px;
-    animation: fadeIn 0.6s ease-in-out;
+    padding: 0 16px;
     display: flex;
     flex-direction: column;
+    gap: 24px;
 }
 
-/* Classe para destacar a quantidade em vermelho */
-.low-stock-alert {
-    color: #e74c3c !important;
-    font-weight: bold;
-    background-color: #fdf2f2;
-}
-
-/* Banner de aviso */
-.alert-banner {
-    background-color: #f8d7da;
-    color: #721c24;
-    padding: 12px;
-    border: 1px solid #f5c6cb;
-    border-radius: 8px;
-    margin-bottom: 15px;
-    font-weight: bold;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 10px;
-    font-size: 14px;
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(15px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-.dashboard-container h2,
-.dashboard-container h3 {
-    color: #007bff;
-    margin-top: 0;
-    margin-bottom: 18px;
-    text-align: center;
-    font-weight: 600;
-}
-
-/* Formulários */
+/* =========================================================
+   FORMULÁRIOS (CADASTRO, RETIRADA, USUÁRIOS)
+   ========================================================= */
 .product-form {
+    background: #ffffff;
+    padding: 24px;
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
     display: flex;
     flex-direction: column;
-    gap: 15px;
-    margin-bottom: 25px;
-    background: #f8f9fa;
-    padding: 20px;
-    border-radius: 12px;
-    width: 100%;
+    gap: 14px;
+}
+
+.product-form h2,
+.tabs-container h3,
+.inventory-fixed-container h3 {
+    color: #1d4ed8;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 6px;
 }
 
 .form-group {
     display: flex;
     flex-direction: column;
-    width: 100%;
+    gap: 6px;
 }
 
 .form-group label {
-    font-weight: 600;
-    padding: 4px 2px;
-    margin-bottom: 4px;
-    color: #333;
-    font-size: 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #334155;
 }
 
 .form-group input,
 .form-group select {
     width: 100%;
-    padding: 12px;
-    border: 1px solid #ddd;
-    border-radius: 10px;
-    outline: none;
-    transition: border 0.3s ease, box-shadow 0.3s ease;
-    background-color: #fcfcfc;
-    font-size: 16px; /* Evita zoom automático no iOS/Android ao clicar */
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #1e293b;
+    background: #ffffff;
+    transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .form-group input:focus,
 .form-group select:focus {
-    border-color: #007bff;
-    box-shadow: 0 0 8px rgba(0, 123, 255, 0.2);
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
-/* Linha do input + botão da câmera */
+/* =========================================================
+   LINHA DO CÓDIGO + BOTÃO LER CÂMERA (PROPORÇÃO CORRIGIDA)
+   ========================================================= */
 .barcode-row {
     display: flex;
-    gap: 8px;
     align-items: stretch;
+    gap: 8px;
     width: 100%;
 }
 
 .barcode-row input {
-    flex: 1;
-    min-width: 0; /* Impede o input de estourar o flex container no celular */
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
 }
 
-.scan-camera-btn {
+.barcode-row .scan-camera-btn {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    padding: 0 18px !important;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    padding: 0 14px;
-    background: linear-gradient(45deg, #007bff, #0056b3);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 13px;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-/* Botões gerais */
-button {
-    background: linear-gradient(45deg, #007bff, #0056b3);
-    color: #fff;
-    border: none;
-    padding: 14px;
-    border-radius: 10px;
-    cursor: pointer;
-    font-weight: bold;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 123, 255, 0.3);
-}
-
-button:active {
-    transform: translateY(0);
-    box-shadow: none;
+    gap: 6px;
 }
 
 .button-container {
-    display: flex;
-    justify-content: center;
-    margin-top: 10px;
+    margin-top: 6px;
 }
 
-.button-container button {
+button {
     width: 100%;
-    max-width: 320px;
-}
-
-/* Barra de busca do estoque */
-.search-container {
-    width: 100%;
-    margin: 10px 0 15px 0;
-}
-
-#inventorySearch {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #ddd;
-    border-radius: 10px;
-    font-size: 16px;
-}
-
-/* =========================
-   TABELAS — cabeçalho fixo e scroll horizontal no mobile
-   ========================= */
-.table-wrapper {
-    margin-top: 10px;
-    background: #f8f9fa;
-    padding: 0;
-    border-radius: 12px;
-    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.05);
-    max-height: 55vh;
-    width: 100%;
-    overflow-y: auto;
-    overflow-x: auto; /* Permite deslizar a tabela lateralmente no celular sem quebrar a tela */
-    -webkit-overflow-scrolling: touch;
-    border: 1px solid #e9ecef;
-}
-
-table {
-    width: 100%;
-    min-width: 650px; /* Garante leitura confortável no mobile via scroll horizontal */
-    border-collapse: separate;
-    border-spacing: 0;
-    background: #fff;
-}
-
-table thead th {
-    position: sticky;
-    top: 0;
-    background: #007bff;
-    color: #fff;
-    padding: 12px 10px;
-    text-align: center;
-    font-weight: 600;
-    font-size: 13px;
-    text-transform: uppercase;
-    z-index: 30;
-    border-bottom: 2px solid rgba(0, 0, 0, 0.08);
-    white-space: nowrap;
-}
-
-table td {
-    padding: 12px 10px;
-    border-bottom: 1px solid #e9ecef;
-    text-align: center;
-    font-size: 14px;
-    word-break: break-word;
-}
-
-table tbody tr:nth-child(even) {
-    background: #f7f9fb;
-}
-
-.no-products {
-    color: #888;
-    font-style: italic;
-    text-align: center;
-    padding: 20px;
-}
-
-/* Abas */
-.tabs-container {
-    margin-top: 25px;
-    width: 100%;
-}
-
-.tabs {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-}
-
-.tab-button {
-    flex: 1;
-    background: #e9ecef;
-    color: #333;
+    padding: 12px 18px;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
     border: none;
-    padding: 12px 16px;
-    border-radius: 10px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
     cursor: pointer;
-    font-weight: bold;
-    transition: all 0.3s ease;
-    min-width: 150px;
+    transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.tab-button.active {
-    background: #007bff;
-    color: #fff;
-    box-shadow: 0 4px 10px rgba(0, 123, 255, 0.3);
+button:hover {
+    background: linear-gradient(135deg, #1d4ed8, #1e40af);
+    box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
 }
 
-.tab-button:hover {
-    background: #0056b3;
-    color: #fff;
+button:active {
+    transform: scale(0.99);
 }
 
-.tab-content {
-    display: none;
-    width: 100%;
+button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
 }
 
-.tab-content.active {
-    display: block;
+/* Mensagens de status e alertas */
+#formMessagem,
+.withdrawal-message,
+#passwordMatchMessage {
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 18px;
 }
 
-/* Botões de ação na tabela */
-.action-buttons {
+.alert-banner {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
     display: flex;
-    flex-direction: row;
-    justify-content: center;
+    align-items: center;
     gap: 8px;
-    flex-wrap: nowrap;
 }
 
-.action-buttons button {
-    padding: 8px 12px;
-    font-size: 12px;
-    white-space: nowrap;
-    min-width: 72px;
-}
-
-.edit-button {
-    background: linear-gradient(45deg, #007bff, #0056b3);
-    color: #fff;
-}
-
-.delete-button {
-    background: linear-gradient(45deg, #dc3545, #b32a35);
-    color: #fff;
-}
-
-/* Filtro histórico */
-.filter-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: flex-end;
-    margin-bottom: 20px;
-    width: 100%;
-}
-
-.filter-controls .form-group {
-    flex: 1;
-    min-width: 150px;
-}
-
-.filter-controls button {
-    min-width: 130px;
-}
-
-.inventory-fixed-container,
-.history-fixed-container {
-    display: flex;
-    flex-direction: column;
-    margin-top: 15px;
-    width: 100%;
-}
-
-/* Senhas */
+/* Campo de senha com olho de visualização */
 .password-container {
     position: relative;
-    width: 100%;
+    display: flex;
+    align-items: center;
+}
+
+.password-container input {
+    padding-right: 40px;
 }
 
 .password-toggle {
     position: absolute;
-    top: 50%;
     right: 12px;
-    transform: translateY(-50%);
     cursor: pointer;
+    color: #64748b;
+    font-size: 20px;
     user-select: none;
-    color: #888;
-    font-size: 22px;
 }
 
-#passwordMatchMessage {
-    font-size: 14px;
-    margin-top: 5px;
-    text-align: center;
-    font-weight: bold;
+/* =========================================================
+   ESTOQUE ATUAL E TABELAS GERAIS
+   ========================================================= */
+.inventory-fixed-container,
+.tabs-container {
+    background: #ffffff;
+    padding: 22px;
+    border-radius: 14px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
 }
 
-.password-container input {
+.table-wrapper {
     width: 100%;
-    padding-right: 40px;
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: 440px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    -webkit-overflow-scrolling: touch;
 }
 
-/* --------- RESPONSIVIDADE TABLET (até 768px) --------- */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 650px;
+}
+
+thead th {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+    padding: 12px 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    text-align: center;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+}
+
+tbody td {
+    padding: 11px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    text-align: center;
+    font-size: 13.5px;
+    color: #1e293b;
+}
+
+tbody tr:hover {
+    background-color: #f8fafc;
+}
+
+.low-stock-alert {
+    background-color: #fef2f2;
+    color: #dc2626 !important;
+    font-weight: 700;
+}
+
+.no-products {
+    text-align: center;
+    color: #64748b;
+    padding: 20px !important;
+    font-style: italic;
+}
+
+/* Botões de Editar / Excluir na tabela */
+.action-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+}
+
+.edit-button,
+.delete-button {
+    width: auto !important;
+    padding: 6px 12px !important;
+    font-size: 11.5px !important;
+    border-radius: 6px !important;
+}
+
+.edit-button {
+    background: #2563eb !important;
+}
+
+.delete-button {
+    background: #dc2626 !important;
+}
+
+.delete-button:hover {
+    background: #b91c1c !important;
+}
+
+/* =========================================================
+   NAVEGAÇÃO POR ABAS (TABS)
+   ========================================================= */
+.tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.tab-button {
+    background: #e2e8f0;
+    color: #334155;
+    padding: 12px 10px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    box-shadow: none;
+    transition: all 0.2s ease;
+}
+
+.tab-button:hover {
+    background: #cbd5e1;
+    box-shadow: none;
+}
+
+.tab-button.active {
+    background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    color: #ffffff;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+}
+
+.tab-content {
+    animation: fadeIn 0.25s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* =========================================================
+   FILTROS DO HISTÓRICO DE MOVIMENTAÇÕES
+   ========================================================= */
+.filter-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px;
+    margin-bottom: 16px;
+    background: #f8fafc;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+}
+
+.filter-controls .form-group {
+    flex: 1 1 180px;
+}
+
+.filter-controls button {
+    width: auto !important;
+    padding: 11px 16px;
+    font-size: 12.5px;
+}
+
+#clearFilterBtn {
+    background: #64748b;
+}
+
+#clearFilterBtn:hover {
+    background: #475569;
+}
+
+/* =========================================================
+   ABA CONFERÊNCIA PDF (ERP) - DESKTOP E MOBILE
+   ========================================================= */
+#erpReport .erp-upload-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 18px;
+    box-shadow: none;
+}
+
+#erpReport .barcode-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+}
+
+#erpReport input[type="file"] {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #334155;
+}
+
+#erpReport #processPdfBtn {
+    width: auto !important;
+    flex-shrink: 0;
+    padding: 10px 18px;
+    font-size: 13px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+#erpLastImportInfo {
+    display: block;
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: #475569;
+    line-height: 1.4;
+}
+
+/* Cards de Resumo (4 colunas no PC, 2x2 no Celular) */
+#erpReport .erp-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 12px 0;
+}
+
+#erpReport .erp-card {
+    background: #ffffff;
+    padding: 14px 10px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    border-top-width: 4px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+#erpReport .erp-card-title {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+#erpReport .erp-card strong {
+    font-size: 22px;
+    line-height: 1.1;
+}
+
+#erpReport .card-total { border-top-color: #2563eb; }
+#erpReport .card-total strong { color: #2563eb; }
+
+#erpReport .card-diff { border-top-color: #dc2626; }
+#erpReport .card-diff strong { color: #dc2626; }
+
+#erpReport .card-missing { border-top-color: #d97706; }
+#erpReport .card-missing strong { color: #d97706; }
+
+#erpReport .card-ok { border-top-color: #16a34a; }
+#erpReport .card-ok strong { color: #16a34a; }
+
+/* Barra de Filtros e Botões de Exportação PDF */
+#erpReport .erp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+}
+
+#erpReport .erp-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#erpReport .pill-btn {
+    width: auto !important;
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+    padding: 7px 14px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    border-radius: 20px !important;
+    border: 1px solid transparent !important;
+    text-transform: none !important;
+    box-shadow: none !important;
+    transition: all 0.2s ease;
+}
+
+#erpReport .pill-btn:hover {
+    background: #cbd5e1 !important;
+}
+
+#erpReport .pill-btn.active {
+    background: #2563eb !important;
+    color: #ffffff !important;
+}
+
+#erpReport .erp-export-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#erpReport .btn-warning-custom,
+#erpReport .btn-success-custom {
+    width: auto !important;
+    padding: 8px 14px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    border-radius: 8px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-transform: none !important;
+    color: #ffffff !important;
+}
+
+#erpReport .btn-warning-custom {
+    background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+}
+
+#erpReport .btn-success-custom {
+    background: linear-gradient(135deg, #16a34a, #15803d) !important;
+}
+
+#erpSearchInput {
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    background: #ffffff;
+}
+
+/* Tabela de Conferência ERP */
+#erpReport .table-wrapper {
+    max-height: 65vh;
+}
+
+#erpReport .erp-table {
+    min-width: 780px;
+}
+
+#erpReport .erp-table th {
+    font-size: 12px;
+    padding: 11px 8px;
+    white-space: nowrap;
+}
+
+#erpReport .erp-table td {
+    padding: 9px 8px;
+    font-size: 13px;
+    vertical-align: middle;
+}
+
+#erpReport .erp-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 4px 10px;
+    border-radius: 14px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#erpReport .badge-ok { background: #dcfce7; color: #166534; }
+#erpReport .badge-adjusted { background: #dbeafe; color: #1e40af; }
+#erpReport .badge-diff { background: #fee2e2; color: #991b1b; }
+#erpReport .badge-missing { background: #fef3c7; color: #92400e; }
+#erpReport .badge-local { background: #f1f5f9; color: #475569; }
+
+#erpReport .erp-inline-input {
+    width: 68px;
+    padding: 6px 4px;
+    text-align: center;
+    border: 1px solid #94a3b8;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+#erpReport .erp-row-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+#erpReport .btn-mini {
+    width: auto !important;
+    padding: 6px 11px !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    border-radius: 6px !important;
+    text-transform: none !important;
+    white-space: nowrap;
+    color: #ffffff !important;
+}
+
+#erpReport .btn-save { background: #16a34a !important; }
+#erpReport .btn-sync-pdf { background: #0284c7 !important; }
+#erpReport .btn-import { background: #d97706 !important; }
+
+/* =========================================================
+   RESPONSIVIDADE PARA CELULAR (Telas até 768px)
+   ========================================================= */
 @media (max-width: 768px) {
     header {
         padding: 12px 16px;
     }
 
     header h1 {
-        font-size: 18px;
+        font-size: 17px;
     }
 
     .dashboard-container {
-        width: calc(100% - 20px);
-        margin: 12px auto;
-        padding: 16px;
+        margin: 14px auto;
+        padding: 0 10px;
+        gap: 16px;
+    }
+
+    .product-form,
+    .inventory-fixed-container,
+    .tabs-container {
+        padding: 14px;
         border-radius: 12px;
     }
 
-    .product-form {
-        padding: 15px;
-        gap: 12px;
+    .barcode-row .scan-camera-btn {
+        padding: 0 12px !important;
+        font-size: 13px !important;
     }
 
+    /* Abas em grade 2x2 no celular */
     .tabs {
-        flex-direction: column;
+        grid-template-columns: repeat(2, 1fr);
         gap: 8px;
     }
 
     .tab-button {
-        width: 100%;
-        min-width: 0;
-        padding: 12px;
-        font-size: 14px;
-    }
-}
-
-/* --------- RESPONSIVIDADE CELULAR (até 480px) --------- */
-@media (max-width: 480px) {
-    header {
-        padding: 10px 14px;
+        padding: 10px 8px;
+        font-size: 11.5px;
     }
 
-    header h1 {
-        font-size: 16px;
-    }
-
-    .logout-button {
-        padding: 6px 12px;
-        font-size: 13px;
-    }
-
-    .dashboard-container {
-        width: calc(100% - 16px);
-        margin: 8px auto;
-        padding: 12px;
-    }
-
-    .dashboard-container h2,
-    .dashboard-container h3 {
-        font-size: 17px;
-        margin-bottom: 12px;
-    }
-
-    .product-form {
-        padding: 12px;
-    }
-
-    .scan-camera-btn {
-        padding: 0 10px;
-        font-size: 12px;
-    }
-
-    .button-container button,
-    #withdrawalForm button[type="submit"],
-    #userForm button[type="submit"] {
-        width: 100%;
-        max-width: 100%;
-    }
-
+    /* Filtros do histórico empilhados */
     .filter-controls {
         flex-direction: column;
         align-items: stretch;
     }
 
-    .filter-controls .form-group,
     .filter-controls button {
-        width: 100%;
-        min-width: 0;
+        width: 100% !important;
     }
 
-    table thead th,
-    table td {
-        font-size: 12px;
-        padding: 10px 8px;
+    /* Aba Conferência PDF no Celular */
+    #erpReport .erp-upload-box {
+        padding: 12px;
+    }
+
+    #erpReport .barcode-row {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #erpReport #processPdfBtn {
+        width: 100% !important;
+        padding: 11px !important;
+    }
+
+    #erpReport .erp-summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+
+    #erpReport .erp-card {
+        padding: 10px 6px;
+    }
+
+    #erpReport .erp-card strong {
+        font-size: 18px;
+    }
+
+    #erpReport .erp-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    #erpReport .erp-filter-pills {
+        justify-content: flex-start;
+    }
+
+    #erpReport .pill-btn {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 7px 10px !important;
+        font-size: 11.5px !important;
+    }
+
+    #erpReport .erp-export-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: 100%;
+    }
+
+    #erpReport .btn-warning-custom,
+    #erpReport .btn-success-custom {
+        width: 100% !important;
+        padding: 10px 8px !important;
+        font-size: 11.5px !important;
     }
 }

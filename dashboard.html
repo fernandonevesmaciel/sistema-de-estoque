@@ -155,9 +155,12 @@
         <div class="tabs-container">
             <div class="tabs">
                 <button class="tab-button active" onclick="showTab('withdrawals')">Retirada de Produto</button>
+                <button class="tab-button" onclick="showTab('erpReport')">Conferência PDF (ERP)</button>
                 <button class="tab-button" onclick="showTab('users')">Gerenciar Usuários</button>
                 <button class="tab-button" onclick="showTab('history')">Histórico de Movimentações</button>
             </div>
+
+            <!-- ABA 1: RETIRADA -->
             <div id="withdrawals" class="tab-content active">
                 <h3>Registrar Retirada de Produto</h3>
                 <form id="withdrawalForm" class="product-form">
@@ -188,6 +191,91 @@
                     </div>
                 </form>
             </div>
+
+            <!-- ABA 2: CONFERÊNCIA DE RELATÓRIO PDF (ERP) -->
+            <div id="erpReport" class="tab-content" style="display: none;">
+                <h3>Conferência e Ajuste de Relatório de Estoque (PDF Empresa)</h3>
+
+                <div class="product-form erp-upload-box">
+                    <div class="form-group">
+                        <label for="erpPdfInput">Importar Novo Relatório em PDF (Maxicon / ERP):</label>
+                        <div class="barcode-row">
+                            <input type="file" id="erpPdfInput" accept="application/pdf">
+                            <button type="button" id="processPdfBtn" class="scan-camera-btn">
+                                <span class="material-icons" style="font-size: 18px;">upload_file</span> Processar PDF
+                            </button>
+                        </div>
+                        <small id="erpLastImportInfo" style="color: #555; margin-top: 6px;">Nenhum relatório importado ainda.</small>
+                    </div>
+
+                    <!-- Resumo de Cards -->
+                    <div class="erp-summary-grid" id="erpSummaryGrid">
+                        <div class="erp-card card-total">
+                            <span class="erp-card-title">Total no PDF</span>
+                            <strong id="erpStatTotal">0</strong>
+                        </div>
+                        <div class="erp-card card-diff">
+                            <span class="erp-card-title">Divergentes</span>
+                            <strong id="erpStatDiff">0</strong>
+                        </div>
+                        <div class="erp-card card-missing">
+                            <span class="erp-card-title">Não Cadastrados</span>
+                            <strong id="erpStatMissing">0</strong>
+                        </div>
+                        <div class="erp-card card-ok">
+                            <span class="erp-card-title">Conferidos / OK</span>
+                            <strong id="erpStatOk">0</strong>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Filtros e Exportação -->
+                    <div class="erp-toolbar">
+                        <div class="erp-filter-pills">
+                            <button type="button" class="pill-btn active" data-erp-filter="all">Todos</button>
+                            <button type="button" class="pill-btn" data-erp-filter="pending">Pendentes de Ajuste</button>
+                            <button type="button" class="pill-btn" data-erp-filter="diff">Só Divergentes</button>
+                            <button type="button" class="pill-btn" data-erp-filter="missing">Não Cadastrados</button>
+                            <button type="button" class="pill-btn" data-erp-filter="ok">Ajustados / OK</button>
+                        </div>
+
+                        <div class="erp-export-actions">
+                            <button type="button" id="exportErpDiffPdfBtn" class="btn-warning-custom">
+                                <span class="material-icons" style="font-size: 16px;">picture_as_pdf</span> PDF Só Divergências
+                            </button>
+                            <button type="button" id="exportErpFullPdfBtn" class="btn-success-custom">
+                                <span class="material-icons" style="font-size: 16px;">download</span> PDF Completo Atualizado
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group" style="margin-top: 8px;">
+                        <input type="text" id="erpSearchInput" placeholder="🔍 Filtrar relatório por código ou descrição do item...">
+                    </div>
+                </div>
+
+                <div class="table-wrapper" style="max-height: 65vh;">
+                    <table class="inventory-table erp-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 11%;">Código</th>
+                                <th style="width: 28%;">Descrição (ERP)</th>
+                                <th style="width: 9%;">Qtd. PDF</th>
+                                <th style="width: 11%;">Qtd. Sistema</th>
+                                <th style="width: 8%;">Dif.</th>
+                                <th style="width: 14%;">Status</th>
+                                <th style="width: 19%;">Ajustar / Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="erpTableBody">
+                            <tr>
+                                <td colspan="7" class="no-products">Importe um PDF de estoque acima para iniciar a comparação.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ABA 3: USUÁRIOS -->
             <div id="users" class="tab-content" style="display: none;">
                 <h3>Gerenciar Usuários</h3>
                 <form id="userForm" class="product-form">
@@ -235,6 +323,7 @@
                 </form>
             </div>
 
+            <!-- ABA 4: HISTÓRICO -->
             <div id="history" class="tab-content">
                 <div class="history-fixed-container">
                     <h3>Histórico de Movimentações</h3>
@@ -279,10 +368,23 @@
         </div>
     </main>
 
+    <!-- Firebase SDKs -->
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+
+    <!-- Leitor de Código de Barras -->
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+    <!-- Leitura de PDF (PDF.js) e Geração de PDF (jsPDF + AutoTable) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 
     <script src="scripts/main.js"></script>
 </body>

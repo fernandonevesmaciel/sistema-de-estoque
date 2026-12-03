@@ -73,7 +73,6 @@ window.iniciarLeitor = function (targetInputId) {
 
             pararLeitor();
 
-            // Joga o foco direto para a quantidade após escanear
             if (targetInputId === 'productCode') {
                 const qtyCadastro = document.getElementById('productQuantity');
                 if (qtyCadastro) qtyCadastro.focus();
@@ -149,6 +148,8 @@ document.addEventListener('DOMContentLoaded', () => {
         let products = [];
         let history = [];
         let users = [];
+        let erpReportData = null; // Guarda o relatório importado do PDF
+        let currentErpFilter = 'all';
         let currentUserRole = '';
 
         const inventoryTableBody = document.getElementById('inventoryTableBody');
@@ -169,7 +170,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // 1º Verifica se o item já existe no estoque local (para facilitar entrada de estoque)
             const localMatch = products.find(p => p.codigo && p.codigo.toLowerCase() === codigoDigitado.toLowerCase());
             if (localMatch) {
                 productNameInput.value = localMatch.nome;
@@ -183,7 +183,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            // 2º Consulta no Banco Oficial (Elétrica App - coleção 'produtos')
             if (formMessage) {
                 formMessage.textContent = '🔍 Buscando código no banco de dados...';
                 formMessage.style.color = '#2563eb';
@@ -236,7 +235,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 }, 350);
             });
 
-            // Se usar leitor USB (pistola), intercepta o Enter, busca imediatamente e pula para Quantidade
             productCodeInput.addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
@@ -276,15 +274,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 return null;
             }
 
-            // 1º Busca exata pelo Código / Código de Barras
             let found = products.find(p => p.codigo && p.codigo.toLowerCase() === term);
 
-            // 2º Busca exata pelo Nome
             if (!found) {
                 found = products.find(p => p.nome && p.nome.toLowerCase() === term);
             }
 
-            // 3º Busca parcial pelo Nome
             if (!found) {
                 found = products.find(p => p.nome && p.nome.toLowerCase().includes(term));
             }
@@ -332,6 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.tab-button').forEach(button => button.classList.remove('active'));
 
             const withdrawalTabButton = document.querySelector('button[onclick="showTab(\'withdrawals\')"]');
+            const erpTabButton = document.querySelector('button[onclick="showTab(\'erpReport\')"]');
             const userTabButton = document.querySelector('button[onclick="showTab(\'users\')"]');
             const historyTabButton = document.querySelector('button[onclick="showTab(\'history\')"]');
             const productForm = document.querySelector('#productForm');
@@ -339,6 +335,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (role === 'common') {
                 if (withdrawalTabButton) withdrawalTabButton.style.display = 'none';
+                if (erpTabButton) erpTabButton.style.display = 'none';
                 if (historyTabButton) historyTabButton.style.display = 'none';
                 if (userTabButton) userTabButton.style.display = 'none';
                 if (productForm) productForm.style.display = 'none';
@@ -350,6 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             } else { // role === 'admin'
                 if (withdrawalTabButton) withdrawalTabButton.style.display = 'block';
+                if (erpTabButton) erpTabButton.style.display = 'block';
                 if (historyTabButton) historyTabButton.style.display = 'block';
                 if (userTabButton) userTabButton.style.display = 'block';
                 if (productForm) productForm.style.display = 'block';
@@ -369,6 +367,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 renderProducts();
                 populateProductFilterDropdown();
                 populateProductsDatalist();
+                if (erpReportData) {
+                    renderErpReport(); // Atualiza automaticamente a comparação se o estoque mudar
+                }
             }, error => {
                 console.error("Erro ao carregar produtos:", error);
             });
@@ -385,8 +386,514 @@ document.addEventListener('DOMContentLoaded', () => {
             }, error => {
                 console.error("Erro ao carregar usuários:", error);
             });
+
+            // Listener da última conferência de PDF salva no Firebase
+            db.collection('erp_reconciliation').doc('latest').onSnapshot(doc => {
+                if (doc.exists) {
+                    erpReportData = doc.data();
+                    renderErpReport();
+                }
+            }, error => {
+                console.error("Erro ao carregar conferência ERP:", error);
+            });
         }
 
+        // =========================================================================
+        // 3. MÓDULO DE CONFERÊNCIA E AJUSTE DO PDF DA EMPRESA (MAXICON / ERP)
+        // =========================================================================
+        const processPdfBtn = document.getElementById('processPdfBtn');
+        const erpPdfInput = document.getElementById('erpPdfInput');
+        const erpSearchInput = document.getElementById('erpSearchInput');
+        const exportErpFullPdfBtn = document.getElementById('exportErpFullPdfBtn');
+        const exportErpDiffPdfBtn = document.getElementById('exportErpDiffPdfBtn');
+
+        // Extrai itens do PDF Maxicon usando coordenadas X/Y para não misturar colunas
+        async function extrairItensDoPdfMaxicon(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            const itensMap = new Map();
+            let reportDate = '';
+
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const textContent = await page.getTextContent();
+
+                // Detecta cabeçalho da tabela nesta página para achar os limites X das colunas
+                let xDesc = 85;
+                let xUnid = 350;
+                let xQtd = 395;
+                let xValor = 465;
+                let xPreco = 530;
+
+                textContent.items.forEach(item => {
+                    const txt = item.str.trim();
+                    const x = item.transform[4];
+                    if (!reportDate && /^\d{2}\/\d{2}\/\d{4}$/.test(txt)) {
+                        reportDate = txt;
+                    }
+                    if (txt === 'DESCRICAO') xDesc = x - 5;
+                    else if (txt === 'UNID') xUnid = x - 8;
+                    else if (txt === 'QUANTIDADE') xQtd = x - 15;
+                    else if (txt === 'VALOR') xValor = x - 15;
+                    else if (txt === 'PRECO MEDIO' || txt === 'PRECO') xPreco = x - 15;
+                });
+
+                // Agrupa fragmentos de texto por linha (eixo Y com tolerância de 3.5px)
+                const lines = [];
+                textContent.items.forEach(item => {
+                    const txt = item.str.trim();
+                    if (!txt) return;
+                    const x = item.transform[4];
+                    const y = item.transform[5];
+
+                    let line = lines.find(l => Math.abs(l.y - y) < 3.5);
+                    if (!line) {
+                        line = { y, tokens: [] };
+                        lines.push(line);
+                    }
+                    line.tokens.push({ x, text: txt });
+                });
+
+                // Ordena de cima para baixo (Y decrescente no PDF)
+                lines.sort((a, b) => b.y - a.y);
+
+                let currentItem = null;
+
+                for (const line of lines) {
+                    line.tokens.sort((a, b) => a.x - b.x);
+                    const fullLineText = line.tokens.map(t => t.text).join(' ');
+
+                    // Ignora cabeçalhos e rodapés
+                    if (
+                        fullLineText.includes('MAXICON SYSTEMS') ||
+                        fullLineText.includes('RELATORIO DE ESTOQUE') ||
+                        fullLineText.includes('FRANGOS PIONEIRO') ||
+                        fullLineText.includes('DESCRICAO') ||
+                        fullLineText.includes('TOTAL LOCAL') ||
+                        fullLineText.includes('TOTAL DA EMPRESA') ||
+                        fullLineText.includes('TOTAL GERAL') ||
+                        fullLineText.includes('CNPJ:')
+                    ) {
+                        continue;
+                    }
+
+                    let codeCol = '';
+                    let descCol = '';
+                    let unidCol = '';
+                    let qtdCol = '';
+                    let precoCol = '';
+
+                    for (const t of line.tokens) {
+                        if (t.x < xDesc) {
+                            codeCol += t.text;
+                        } else if (t.x >= xDesc && t.x < xUnid) {
+                            descCol += (descCol ? ' ' : '') + t.text;
+                        } else if (t.x >= xUnid && t.x < xQtd) {
+                            unidCol += t.text;
+                        } else if (t.x >= xQtd && t.x < xValor) {
+                            qtdCol += t.text;
+                        } else if (t.x >= xPreco) {
+                            precoCol += t.text;
+                        }
+                    }
+
+                    const cleanCode = codeCol.replace(/[^\d]/g, '');
+
+                    // Nova linha de produto (código numérico com 4+ dígitos)
+                    if (cleanCode.length >= 4 && (qtdCol || descCol)) {
+                        if (currentItem && currentItem.codigo) {
+                            itensMap.set(currentItem.codigo, currentItem);
+                        }
+
+                        const qtdNum = parseFloat(qtdCol.replace(/\./g, '').replace(',', '.')) || 0;
+                        const precoNum = parseFloat(precoCol.replace(/\./g, '').replace(',', '.')) || 0;
+
+                        currentItem = {
+                            codigo: cleanCode,
+                            descricao: descCol.trim(),
+                            unidade: unidCol.trim() || 'UN',
+                            qtdPdf: qtdNum,
+                            precoMedio: precoNum,
+                            ajustado: false,
+                            observacao: ''
+                        };
+                    } else if (currentItem && descCol && !cleanCode) {
+                        // Continuação da descrição quebrada em 2 linhas
+                        currentItem.descricao = (currentItem.descricao + ' ' + descCol).trim();
+                        if (!currentItem.unidade && unidCol) currentItem.unidade = unidCol.trim();
+                        if (currentItem.qtdPdf === 0 && qtdCol) {
+                            currentItem.qtdPdf = parseFloat(qtdCol.replace(/\./g, '').replace(',', '.')) || 0;
+                        }
+                    }
+                }
+
+                if (currentItem && currentItem.codigo) {
+                    itensMap.set(currentItem.codigo, currentItem);
+                }
+            }
+
+            return {
+                reportDate: reportDate || new Date().toLocaleDateString('pt-BR'),
+                items: Array.from(itensMap.values())
+            };
+        }
+
+        if (processPdfBtn) {
+            processPdfBtn.addEventListener('click', async () => {
+                const file = erpPdfInput.files[0];
+                if (!file) {
+                    alert('Selecione o arquivo PDF de estoque da empresa primeiro.');
+                    return;
+                }
+
+                processPdfBtn.disabled = true;
+                processPdfBtn.textContent = 'Lendo PDF...';
+
+                try {
+                    const extracted = await extrairItensDoPdfMaxicon(file);
+
+                    if (!extracted.items.length) {
+                        alert('Não foi possível identificar itens na tabela deste PDF. Verifique se é o relatório RES053.');
+                        return;
+                    }
+
+                    const payload = {
+                        fileName: file.name,
+                        reportDate: extracted.reportDate,
+                        uploadedAt: new Date().toLocaleString('pt-BR'),
+                        uploadedBy: auth.currentUser ? auth.currentUser.email : 'Admin',
+                        items: extracted.items
+                    };
+
+                    await db.collection('erp_reconciliation').doc('latest').set(payload);
+                    alert(`✅ PDF processado com sucesso! ${extracted.items.length} itens carregados para comparação.`);
+                } catch (err) {
+                    console.error('Erro ao ler PDF:', err);
+                    alert('Erro ao processar o arquivo PDF. Verifique o console para detalhes.');
+                } finally {
+                    processPdfBtn.disabled = false;
+                    processPdfBtn.innerHTML = '<span class="material-icons" style="font-size: 18px;">upload_file</span> Processar PDF';
+                }
+            });
+        }
+
+        function getErpComparisonRows() {
+            if (!erpReportData || !Array.isArray(erpReportData.items)) return [];
+
+            const pdfCodes = new Set();
+            const rows = erpReportData.items.map((erpItem, index) => {
+                pdfCodes.add(erpItem.codigo);
+                const sysProd = products.find(p => p.codigo && p.codigo.trim() === erpItem.codigo);
+
+                let status = 'ok'; // ok | diff | missing | adjusted
+                let sysQty = sysProd ? Number(sysProd.quantidade) : null;
+                let diff = sysProd ? (sysQty - erpItem.qtdPdf) : -erpItem.qtdPdf;
+
+                if (!sysProd) {
+                    status = 'missing';
+                } else if (erpItem.ajustado) {
+                    status = 'adjusted';
+                } else if (sysQty !== erpItem.qtdPdf) {
+                    status = 'diff';
+                }
+
+                return {
+                    index,
+                    codigo: erpItem.codigo,
+                    descricao: erpItem.descricao,
+                    unidade: erpItem.unidade || 'UN',
+                    qtdPdf: erpItem.qtdPdf,
+                    precoMedio: erpItem.precoMedio || 0,
+                    sysProd,
+                    sysQty,
+                    diff,
+                    status,
+                    ajustado: !!erpItem.ajustado
+                };
+            });
+
+            // Também inclui itens que estão no site mas não apareceram no PDF
+            products.forEach(p => {
+                const code = (p.codigo || '').trim();
+                if (code && !pdfCodes.has(code)) {
+                    rows.push({
+                        index: -1,
+                        codigo: code,
+                        descricao: p.nome,
+                        unidade: 'UN',
+                        qtdPdf: 0,
+                        precoMedio: 0,
+                        sysProd: p,
+                        sysQty: Number(p.quantidade),
+                        diff: Number(p.quantidade),
+                        status: 'only_local',
+                        ajustado: false
+                    });
+                }
+            });
+
+            return rows;
+        }
+
+        function renderErpReport() {
+            const tbody = document.getElementById('erpTableBody');
+            const infoLabel = document.getElementById('erpLastImportInfo');
+            if (!tbody || !erpReportData) return;
+
+            if (infoLabel) {
+                infoLabel.innerHTML = `📄 Arquivo: <strong>${erpReportData.fileName}</strong> | Data do Relatório: <strong>${erpReportData.reportDate}</strong> | Importado em: ${erpReportData.uploadedAt}`;
+            }
+
+            const allRows = getErpComparisonRows();
+            const searchTerm = (erpSearchInput ? erpSearchInput.value : '').trim().toLowerCase();
+
+            // Atualiza contadores dos cards
+            const totalPdf = erpReportData.items.length;
+            const diffCount = allRows.filter(r => r.status === 'diff').length;
+            const missingCount = allRows.filter(r => r.status === 'missing').length;
+            const okCount = allRows.filter(r => r.status === 'ok' || r.status === 'adjusted').length;
+
+            document.getElementById('erpStatTotal').textContent = totalPdf;
+            document.getElementById('erpStatDiff').textContent = diffCount;
+            document.getElementById('erpStatMissing').textContent = missingCount;
+            document.getElementById('erpStatOk').textContent = okCount;
+
+            // Filtra conforme aba selecionada e busca
+            const filtered = allRows.filter(r => {
+                if (searchTerm && !r.codigo.toLowerCase().includes(searchTerm) && !r.descricao.toLowerCase().includes(searchTerm)) {
+                    return false;
+                }
+                if (currentErpFilter === 'pending') return r.status === 'diff' || r.status === 'missing' || r.status === 'only_local';
+                if (currentErpFilter === 'diff') return r.status === 'diff';
+                if (currentErpFilter === 'missing') return r.status === 'missing';
+                if (currentErpFilter === 'ok') return r.status === 'ok' || r.status === 'adjusted';
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="no-products">Nenhum item encontrado para este filtro.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+
+            filtered.forEach(row => {
+                const tr = document.createElement('tr');
+
+                let badgeHtml = '';
+                if (row.status === 'ok') badgeHtml = '<span class="erp-badge badge-ok">✔ Igual</span>';
+                else if (row.status === 'adjusted') badgeHtml = '<span class="erp-badge badge-adjusted">✅ Ajustado</span>';
+                else if (row.status === 'diff') badgeHtml = '<span class="erp-badge badge-diff">⚠️ Divergente</span>';
+                else if (row.status === 'missing') badgeHtml = '<span class="erp-badge badge-missing">➕ Não Cadastrado</span>';
+                else if (row.status === 'only_local') badgeHtml = '<span class="erp-badge badge-local">ℹ️ Só no Sistema</span>';
+
+                const diffFormatted = row.diff > 0 ? `+${row.diff}` : `${row.diff}`;
+                const diffStyle = row.diff !== 0 ? 'color: #dc3545; font-weight: bold;' : 'color: #28a745; font-weight: bold;';
+
+                let sysQtyCell = '';
+                let actionsCell = '';
+
+                if (row.status === 'missing') {
+                    sysQtyCell = `<span style="color:#888;">Não cadastrado</span>`;
+                    actionsCell = `
+                        <button type="button" class="btn-mini btn-import" onclick="importarItemErpParaSistema(${row.index})">
+                            Cadastrar (${row.qtdPdf})
+                        </button>
+                    `;
+                } else {
+                    sysQtyCell = `
+                        <input type="number" min="0" value="${row.sysQty}" id="erpQtyInput_${row.codigo}"
+                            class="erp-inline-input">
+                    `;
+
+                    actionsCell = `
+                        <div class="erp-row-actions">
+                            <button type="button" class="btn-mini btn-save" title="Salvar nova quantidade no sistema"
+                                onclick="salvarAjusteErp('${row.codigo}', ${row.index})">
+                                Salvar
+                            </button>
+                            ${row.index >= 0 && row.sysQty !== row.qtdPdf ? `
+                                <button type="button" class="btn-mini btn-sync-pdf" title="Igualar sistema com o PDF (${row.qtdPdf})"
+                                    onclick="igualarComPdfErp('${row.codigo}', ${row.index}, ${row.qtdPdf})">
+                                    Usar PDF
+                                </button>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+
+                tr.innerHTML = `
+                    <td><strong>${row.codigo}</strong></td>
+                    <td style="text-align: left;">${row.descricao}</td>
+                    <td>${row.qtdPdf} <small>(${row.unidade})</small></td>
+                    <td>${sysQtyCell}</td>
+                    <td style="${diffStyle}">${diffFormatted}</td>
+                    <td>${badgeHtml}</td>
+                    <td>${actionsCell}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Salva edição manual da quantidade no estoque principal e marca item como ajustado
+        window.salvarAjusteErp = async function (codigo, erpIndex) {
+            const input = document.getElementById(`erpQtyInput_${codigo}`);
+            if (!input) return;
+            const novaQtd = parseInt(input.value, 10);
+            if (isNaN(novaQtd) || novaQtd < 0) {
+                alert('Informe uma quantidade válida.');
+                return;
+            }
+
+            const sysProd = products.find(p => p.codigo && p.codigo.trim() === codigo);
+            if (!sysProd) return;
+
+            try {
+                await db.collection('products').doc(sysProd.id).update({ quantidade: novaQtd });
+
+                if (erpIndex >= 0 && erpReportData && erpReportData.items[erpIndex]) {
+                    erpReportData.items[erpIndex].ajustado = true;
+                    await db.collection('erp_reconciliation').doc('latest').update({
+                        items: erpReportData.items
+                    });
+                }
+            } catch (err) {
+                console.error('Erro ao salvar ajuste:', err);
+                alert('Erro ao salvar ajuste no banco.');
+            }
+        };
+
+        // Copia a quantidade que veio no PDF da empresa direto para o sistema web
+        window.igualarComPdfErp = async function (codigo, erpIndex, qtdPdf) {
+            const input = document.getElementById(`erpQtyInput_${codigo}`);
+            if (input) input.value = qtdPdf;
+            await window.salvarAjusteErp(codigo, erpIndex);
+        };
+
+        // Cadastra no estoque web um item que estava no PDF mas ainda não existia no site
+        window.importarItemErpParaSistema = async function (erpIndex) {
+            if (!erpReportData || !erpReportData.items[erpIndex]) return;
+            const item = erpReportData.items[erpIndex];
+
+            try {
+                await db.collection('products').add({
+                    codigo: item.codigo,
+                    nome: item.descricao,
+                    quantidade: item.qtdPdf,
+                    minimo: 0,
+                    localizacao: 'Almoxarifado / Manutenção'
+                });
+
+                erpReportData.items[erpIndex].ajustado = true;
+                await db.collection('erp_reconciliation').doc('latest').update({
+                    items: erpReportData.items
+                });
+            } catch (err) {
+                console.error('Erro ao importar item:', err);
+                alert('Erro ao cadastrar item no estoque.');
+            }
+        };
+
+        // Filtros em pílulas da aba ERP
+        document.querySelectorAll('.pill-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.pill-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentErpFilter = btn.getAttribute('data-erp-filter');
+                renderErpReport();
+            });
+        });
+
+        if (erpSearchInput) {
+            erpSearchInput.addEventListener('input', () => renderErpReport());
+        }
+
+        // Geração do PDF Completo ou Só Divergências
+        function gerarPdfConferenciaErp(apenasDivergencias = false) {
+            if (!erpReportData) {
+                alert('Importe um PDF de estoque primeiro.');
+                return;
+            }
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('p', 'mm', 'a4');
+            const rows = getErpComparisonRows().filter(r => {
+                if (!apenasDivergencias) return true;
+                return r.diff !== 0 || r.status === 'missing' || r.status === 'only_local';
+            });
+
+            const titulo = apenasDivergencias
+                ? 'Relatório de Divergências de Estoque (Conferência ERP x Sistema)'
+                : 'Relatório Completo de Estoque Conferido e Atualizado';
+
+            doc.setFillColor(15, 23, 42);
+            doc.rect(0, 0, 210, 24, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(13);
+            doc.text(titulo, 14, 11);
+            doc.setFontSize(9);
+            doc.text(`Ref. PDF Empresa: ${erpReportData.reportDate} | Emitido em: ${new Date().toLocaleString('pt-BR')} | Itens: ${rows.length}`, 14, 18);
+
+            const bodyData = rows.map(r => {
+                let statusTexto = 'Igual';
+                if (r.status === 'adjusted') statusTexto = 'Ajustado';
+                else if (r.status === 'diff') statusTexto = 'Divergente';
+                else if (r.status === 'missing') statusTexto = 'Não Cadastrado';
+                else if (r.status === 'only_local') statusTexto = 'Só no Sistema';
+
+                return [
+                    r.codigo,
+                    r.descricao,
+                    `${r.qtdPdf} ${r.unidade}`,
+                    r.sysQty !== null ? `${r.sysQty}` : '-',
+                    r.diff > 0 ? `+${r.diff}` : `${r.diff}`,
+                    statusTexto,
+                    r.sysProd && r.sysProd.localizacao ? r.sysProd.localizacao : '-'
+                ];
+            });
+
+            doc.autoTable({
+                startY: 28,
+                head: [['Código', 'Descrição', 'Qtd ERP', 'Qtd Real', 'Dif.', 'Status', 'Localização']],
+                body: bodyData,
+                styles: { fontSize: 7.5, cellPadding: 2 },
+                headStyles: { fillColor: [0, 123, 255], textColor: 255 },
+                alternateRowStyles: { fillColor: [245, 247, 250] },
+                columnStyles: {
+                    0: { cellWidth: 20 },
+                    1: { cellWidth: 68 },
+                    2: { cellWidth: 18, halign: 'center' },
+                    3: { cellWidth: 18, halign: 'center' },
+                    4: { cellWidth: 14, halign: 'center' },
+                    5: { cellWidth: 24, halign: 'center' },
+                    6: { cellWidth: 24 }
+                },
+                didDrawPage: function (data) {
+                    const pageCount = doc.internal.getNumberOfPages();
+                    doc.setFontSize(8);
+                    doc.setTextColor(100);
+                    doc.text('produzido por Fernando Maciel', 14, 290);
+                    doc.text(`Página ${data.pageNumber} de ${pageCount}`, 175, 290);
+                }
+            });
+
+            const fileName = apenasDivergencias
+                ? `Divergencias_Estoque_${new Date().toISOString().slice(0, 10)}.pdf`
+                : `Estoque_Completo_Atualizado_${new Date().toISOString().slice(0, 10)}.pdf`;
+
+            doc.save(fileName);
+        }
+
+        if (exportErpFullPdfBtn) {
+            exportErpFullPdfBtn.addEventListener('click', () => gerarPdfConferenciaErp(false));
+        }
+        if (exportErpDiffPdfBtn) {
+            exportErpDiffPdfBtn.addEventListener('click', () => gerarPdfConferenciaErp(true));
+        }
+
+        // =========================================================================
+        // RESTANTE DO CÓDIGO ORIGINAL (TABELAS, EDIÇÃO, RETIRADA, USUÁRIOS, HISTÓRICO)
+        // =========================================================================
         function populateProductFilterDropdown() {
             if (!filterProductSelect) return;
             filterProductSelect.innerHTML = `<option value="">Todos os Produtos</option>`;
@@ -588,7 +1095,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 const productMin = parseInt(document.getElementById('productMin').value) || 0;
 
                 if (productId === '') {
-                    // Verifica se o código já existe no estoque local para dar entrada somando
                     const existingProduct = products.find(p => p.codigo && p.codigo.toLowerCase() === productCode.toLowerCase());
 
                     if (existingProduct) {
