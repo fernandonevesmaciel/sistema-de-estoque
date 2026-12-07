@@ -900,7 +900,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // =========================================================================
-        // RESTANTE DO CÓDIGO ORIGINAL (TABELAS, EDIÇÃO, RETIRADA, USUÁRIOS, HISTÓRICO)
+        // RESTANTE DO CÓDIGO (TABELAS, EDIÇÃO, RETIRADA, USUÁRIOS, HISTÓRICO)
         // =========================================================================
         function populateProductFilterDropdown() {
             if (!filterProductSelect) return;
@@ -982,19 +982,55 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!historyTableBody) return;
             historyTableBody.innerHTML = '';
             const dataToRender = filteredHistory || history;
+
             if (dataToRender.length === 0) {
-                historyTableBody.innerHTML = `<tr><td colspan="5" class="no-products">Nenhuma movimentação registrada.</td></tr>`;
+                historyTableBody.innerHTML = `<tr><td colspan="6" class="no-products">Nenhuma movimentação registrada.</td></tr>`;
                 return;
             }
+
             dataToRender.forEach(item => {
                 const row = document.createElement('tr');
                 const formattedDate = (item.date && typeof item.date.toDate === 'function')
                     ? item.date.toDate().toLocaleString()
                     : 'Erro de Data';
-                row.innerHTML = `<td>${formattedDate}</td><td>${item.user}</td><td>${item.productName}</td><td>${item.quantity}</td><td>${item.location}</td>`;
+
+                const isBaixado = item.baixaErp === true;
+                if (isBaixado) {
+                    row.classList.add('history-row-checked');
+                }
+
+                row.innerHTML = `
+                    <td>${formattedDate}</td>
+                    <td>${item.user}</td>
+                    <td>${item.productName}</td>
+                    <td>${item.quantity}</td>
+                    <td>${item.location}</td>
+                    <td>
+                        <label class="erp-checkin-label" title="Marcar se já foi dada baixa no Maxicon/ERP">
+                            <input type="checkbox" class="erp-checkin-checkbox"
+                                ${isBaixado ? 'checked' : ''}
+                                onchange="alternarBaixaErp('${item.id}', this.checked)">
+                            <span>${isBaixado ? 'Baixado' : 'Pendente'}</span>
+                        </label>
+                    </td>
+                `;
                 historyTableBody.appendChild(row);
             });
         }
+
+        // Função global que salva o status no Firestore ao marcar/desmarcar o check-in
+        window.alternarBaixaErp = async function (historyId, status) {
+            try {
+                await db.collection('history').doc(historyId).update({
+                    baixaErp: status,
+                    baixaErpPor: auth.currentUser ? auth.currentUser.email : 'Admin',
+                    baixaErpData: status ? firebase.firestore.Timestamp.now() : null
+                });
+            } catch (error) {
+                console.error("Erro ao atualizar check-in de baixa no ERP:", error);
+                alert("Não foi possível salvar o status no banco de dados.");
+            }
+        };
 
         async function fetchAndRenderHistory(appliedFilters = {}) {
             let historyQuery = db.collection('history').orderBy('date', 'desc');
@@ -1002,7 +1038,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 const snapshot = await historyQuery.get();
                 let filteredHistory = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-                if (appliedFilters.type === 'day' && appliedFilters.value) {
+                if (appliedFilters.type === 'pending_erp') {
+                    filteredHistory = filteredHistory.filter(item => item.baixaErp !== true);
+                } else if (appliedFilters.type === 'done_erp') {
+                    filteredHistory = filteredHistory.filter(item => item.baixaErp === true);
+                } else if (appliedFilters.type === 'day' && appliedFilters.value) {
                     const selectedDate = new Date(appliedFilters.value + 'T00:00:00');
                     const nextDay = new Date(selectedDate);
                     nextDay.setDate(selectedDate.getDate() + 1);
@@ -1183,7 +1223,8 @@ document.addEventListener('DOMContentLoaded', () => {
                                 user: userName,
                                 productName: `${productToUpdate.nome} (${productToUpdate.codigo})`,
                                 quantity: withdrawalQuantity,
-                                location: withdrawalLocation
+                                location: withdrawalLocation,
+                                baixaErp: false
                             };
 
                             db.collection('history').add(newHistoryItem).then(() => {

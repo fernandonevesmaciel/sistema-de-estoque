@@ -392,6 +392,42 @@ tbody tr:hover {
 }
 
 /* =========================================================
+   CHECK-IN DE BAIXA NO ERP (HISTÓRICO DE MOVIMENTAÇÕES)
+   ========================================================= */
+.erp-checkin-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 16px;
+    background-color: #fef3c7;
+    color: #92400e;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.2s ease;
+}
+
+.erp-checkin-checkbox {
+    width: 16px !important;
+    height: 16px !important;
+    accent-color: #16a34a;
+    cursor: pointer;
+    margin: 0;
+}
+
+.history-row-checked {
+    background-color: #f0fdf4 !important;
+}
+
+.history-row-checked .erp-checkin-label {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+/* =========================================================
    ABA CONFERÊNCIA PDF (ERP) - DESKTOP E MOBILE
    ========================================================= */
 #erpReport .erp-upload-box {
